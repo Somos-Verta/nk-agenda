@@ -257,8 +257,10 @@ export async function enriquecerComOutcome(raws: ScheduleRaw[], unidadeUserId: n
  * ~37 dias de passado (0,98 MB) e a lista toda cabe em 3 páginas; com 5.000 seriam 2 páginas, mas os
  * 2,39 MB passam do limite de 2 MB por entrada do cache da Vercel e a resposta deixaria de ser cacheada.
  */
+// Desde ~12/2026 a Sellflux corta em 100 por página mesmo pedindo mais (a resposta traz `limit: 100`):
+// o fim da lista vem de `total_pages` ou de página vazia, nunca de "veio menos que o pedido".
 const PAGINA = 2000;
-const MAX_PAGINAS = 20; // 40.000 agendamentos — datas anteriores ao início do projeto param aqui
+const MAX_PAGINAS = 150; // ~15.000 agendamentos com página de 100 — datas anteriores ao início do projeto param aqui
 
 export async function listarSchedulesRaw(opts: { unidadeUserId: number; startIso: string; endIso: string; status?: 1 | 2; fresh?: boolean }): Promise<ScheduleRaw[]> {
   const acting = actingUserId(opts.unidadeUserId);
@@ -280,7 +282,7 @@ export async function listarSchedulesRaw(opts: { unidadeUserId: number; startIso
       if (start <= opts.endIso) out.push(r);
     }
     const totalPages = body && typeof body === "object" ? num((body as Record<string, unknown>).total_pages) : null;
-    if (passouDaJanela || lista.length < PAGINA || (totalPages !== null && page >= totalPages)) break;
+    if (passouDaJanela || lista.length === 0 || (totalPages !== null && page >= totalPages)) break;
   }
   return out;
 }
